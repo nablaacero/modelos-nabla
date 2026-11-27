@@ -16,7 +16,8 @@
   function vistos() { try { return JSON.parse(leerLocal("vistos:" + pid) || "null"); } catch (e) { return null; } }
 
   $("regla").innerHTML = "Busca en <b>todo el proyecto</b> (subcarpetas incluidas) los archivos <b>" + C.extensiones.join(" / ") +
-    "</b> con <b>" + C.incluir.join(" o ") + "</b> en el nombre.<br>Excluye los que tengan en el nombre o en su carpeta: " + esc(C.excluir.join(", ")) + ".";
+    "</b> con <b>" + C.incluir.join(" o ") + "</b> en el nombre.<br>Excluye los que tengan en el nombre: " + esc((C.excluirNombre || []).join(", ")) +
+    "<br>y los que estén en carpetas: " + esc((C.excluirCarpeta || []).join(", ")) + ".";
 
   // ------------------------------------------------------------ conexión
   async function conectar() {
@@ -101,7 +102,8 @@
       await leerCargados();
       pintar();
       var nuevos = modelos.filter(function (m) { return m.nuevo; }).length;
-      estado(modelos.length + " modelos de fabricación en " + nCarp + " carpetas" + (nuevos ? " · " + nuevos + " nuevos" : "") + ".");
+      estado(modelos.length + " modelos de fabricación en " + nCarp + " carpetas" + (nuevos ? " · " + nuevos + " nuevos" : "") +
+        (!modelos.length && excluidos.length ? ". Todos quedaron excluidos: revisa la lista de excluidos y config.js." : "."), !modelos.length);
     } catch (e) { estado(e.message || String(e), true); }
     finally { $("btnBuscar").disabled = false; }
   }

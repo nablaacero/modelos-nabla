@@ -12,9 +12,11 @@ Archivos (se suben TODOS, sueltos, a un repositorio NUEVO llamado modelos-nabla)
 REGLA (config.js)
   incluir:     ["FAB"]            palabra separada en el nombre (1253-BA-FAB-… sí, PREFABRICADO no)
   extensiones: [".ifc", ".trb"]
-  excluir:     WIP, OBSOLETO(S), SUPERSEDED, OLD, BORRADOR  (en el nombre o en cualquier carpeta de la ruta)
+  excluirNombre:  WIP, OBSOLETO(S), SUPERSEDED, OLD, BORRADOR   (solo en el nombre del archivo)
+  excluirCarpeta: ARCHIVADO, OBSOLETO(S), SUPERSEDED, Revisiones Nabla   (cualquier carpeta de la ruta)
+  La carpeta 5.1.1-WIP NO se excluye: ahí están los modelos vigentes.
   lote: 4      modelos que se encienden a la vez
-  Para agregar una exclusión, edita config.js en GitHub y agrega la palabra a "excluir".
+  Para agregar una exclusión, edita config.js en GitHub y agrega la palabra a "excluirNombre" o "excluirCarpeta".
 
 USO
   Buscar modelos -> lista agrupada por carpeta, con tamaño y fecha.

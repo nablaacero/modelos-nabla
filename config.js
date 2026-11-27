@@ -6,8 +6,11 @@ window.CONFIG = {
   incluir: ["FAB"],
   // Extensiones de modelo que se cargan
   extensiones: [".ifc", ".trb"],
-  // Si el nombre del archivo o de alguna de sus carpetas tiene una de estas palabras, se excluye
-  excluir: ["WIP", "OBSOLETO", "OBSOLETOS", "SUPERSEDED", "OLD", "BORRADOR"],
+  // Se excluye si el NOMBRE DEL ARCHIVO tiene una de estas palabras
+  excluirNombre: ["WIP", "OBSOLETO", "OBSOLETOS", "SUPERSEDED", "OLD", "BORRADOR"],
+  // Se excluye si está dentro de una CARPETA cuyo nombre tenga una de estas palabras
+  // (la carpeta 5.1.1-WIP NO se excluye: ahí están los modelos vigentes)
+  excluirCarpeta: ["ARCHIVADO", "OBSOLETO", "OBSOLETOS", "SUPERSEDED", "Revisiones Nabla"],
 
   // Número de proyecto al inicio del nombre (ej. "1253MV5-FAB-…" -> 1253) para agrupar con botones
   patronProyecto: "^\\s*(\\d{3,6})",

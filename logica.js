@@ -16,9 +16,10 @@
     if ((C.extensiones || []).map(function (e) { return e.toLowerCase(); }).indexOf(ext) < 0) return { ok: false, motivo: "extensión" };
     var base = nombre.slice(0, nombre.length - ext.length);
     if (!(C.incluir || []).some(function (p) { return tienePalabra(base, p); })) return { ok: false, motivo: "sin " + (C.incluir || []).join("/") };
-    var ex = (C.excluir || []).filter(function (p) { return tienePalabra(base, p); })[0];
+    var exN = C.excluirNombre || C.excluir || [], exC = C.excluirCarpeta || C.excluir || [];
+    var ex = exN.filter(function (p) { return tienePalabra(base, p); })[0];
     if (ex) return { ok: false, motivo: "nombre con " + ex };
-    var carp = (archivo.ruta || []).filter(function (c) { return (C.excluir || []).some(function (p) { return tienePalabra(c, p); }); })[0];
+    var carp = (archivo.ruta || []).filter(function (c) { return exC.some(function (p) { return tienePalabra(c, p); }); })[0];
     if (carp) return { ok: false, motivo: "carpeta " + carp };
     return { ok: true };
   }
