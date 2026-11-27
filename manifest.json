@@ -2,7 +2,9 @@
   "title": "Modelos NABLA",
   "description": "Busca en todo el proyecto (subcarpetas incluidas) los modelos .ifc y .trb de fabricación (FAB en el nombre) y los enciende en el visor, sin depender de vistas desactualizadas.",
   "url": "https://nablaacero.github.io/modelos-nabla/index.html",
-  "icon": "https://nablaacero.github.io/modelos-nabla/icono.png",
+  "icon": "https://nablaacero.github.io/modelos-nabla/icono-v2.png",
   "infoUrl": "https://nablaacero.github.io/modelos-nabla/ayuda.html",
-  "extensionType": ["3dviewer"]
+  "extensionType": [
+    "3dviewer"
+  ]
 }
