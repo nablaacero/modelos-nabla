@@ -1,0 +1,23 @@
+MODELOS NABLA - Extensión del visor 3D de Trimble Connect
+=========================================================
+Archivos (se suben TODOS, sueltos, a un repositorio NUEVO llamado modelos-nabla):
+  index.html  app.js  logica.js  config.js  manifest.json  icono.png  ayuda.html  LEEME.txt
+
+1) GitHub: "+" -> New repository -> Name: modelos-nabla | Public -> Create.
+   "uploading an existing file" -> arrastra los 8 archivos -> Commit changes.
+   Settings -> Pages -> Branch main, / (root) -> Save.
+   Prueba: https://nablaacero.github.io/modelos-nabla/manifest.json
+2) Trimble Connect: Configuración del proyecto -> Extensiones -> pega esa dirección -> activar.
+
+REGLA (config.js)
+  incluir:     ["FAB"]            palabra separada en el nombre (1253-BA-FAB-… sí, PREFABRICADO no)
+  extensiones: [".ifc", ".trb"]
+  excluir:     WIP, OBSOLETO(S), SUPERSEDED, OLD, BORRADOR  (en el nombre o en cualquier carpeta de la ruta)
+  lote: 4      modelos que se encienden a la vez
+  Para agregar una exclusión, edita config.js en GitHub y agrega la palabra a "excluir".
+
+USO
+  Buscar modelos -> lista agrupada por carpeta, con tamaño y fecha.
+  Botones por número de proyecto (1253, 1261, 1262…) para encender solo uno.
+  Lo que desmarques se recuerda en tu navegador. "nuevo" = subido desde tu última búsqueda.
+  "Archivos con FAB que se excluyeron" muestra qué se dejó fuera y por qué.

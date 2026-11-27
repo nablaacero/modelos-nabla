@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modelos NABLA</title>
+<link rel="icon" href="icono.png">
+<style>
+  :root { --azul:#14325f; --naranja:#e8622c; --gris:#f3f4f6; --borde:#d9dce1; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; font-size:13px; color:#1f2937; background:#fff; }
+  header { background:var(--azul); color:#fff; padding:10px 12px; border-bottom:3px solid var(--naranja); }
+  header h1 { margin:0; font-size:15px; font-weight:600; }
+  header small { opacity:.8; }
+  section { padding:10px 12px; border-bottom:1px solid var(--borde); }
+  .fila { display:flex; gap:6px; margin-top:8px; }
+  button { flex:1; padding:7px 8px; border:1px solid var(--azul); background:#fff; color:var(--azul); border-radius:4px;
+           font-size:12px; font-weight:600; cursor:pointer; }
+  button.prim { background:var(--azul); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  #estado { font-size:12px; color:#374151; min-height:18px; margin-top:6px; }
+  #estado.error { color:#b91c1c; }
+  .regla { font-size:11.5px; color:#4b5563; background:#eef2f8; border-left:3px solid var(--naranja); padding:6px 8px; border-radius:3px; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+  .chip { flex:none; padding:3px 8px; border:1px solid #c7cdd6; border-radius:12px; background:#fff; color:#1f2937; font-weight:600; font-size:12px; }
+  .chip span { font-weight:400; color:#6b7280; margin-left:3px; }
+  .chip.act { background:var(--azul); border-color:var(--azul); color:#fff; } .chip.act span { color:#cbd5e1; }
+  .carpeta { font-size:11px; font-weight:700; color:var(--azul); margin:10px 0 2px; word-break:break-all; display:flex; align-items:center; gap:6px; }
+  .carpeta input { margin:0; }
+  .mod { display:flex; align-items:center; gap:6px; padding:3px 0 3px 4px; border-bottom:1px solid #eef0f3; font-size:12px; }
+  .mod label { flex:1; cursor:pointer; word-break:break-all; }
+  .mod .info { font-size:10.5px; color:#6b7280; white-space:nowrap; text-align:right; }
+  .pill { font-size:10px; font-weight:700; padding:1px 5px; border-radius:8px; white-space:nowrap; }
+  .pill.on { background:#dcfce7; color:#166534; } .pill.nuevo { background:#ffedd5; color:#9a3412; }
+  .lista { max-height:420px; overflow:auto; }
+  details summary { cursor:pointer; color:var(--azul); font-weight:600; font-size:12px; }
+  .excl { font-size:11px; color:#6b7280; padding:2px 0; word-break:break-all; }
+  .ayuda { font-size:11px; color:#6b7280; margin-top:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Modelos NABLA</h1>
+  <small>Carga los modelos de fabricación del proyecto · v1.0</small>
+</header>
+
+<section>
+  <div class="regla" id="regla"></div>
+  <div class="fila">
+    <button class="prim" id="btnBuscar">Buscar modelos</button>
+    <button id="btnDescargar">Apagar todos</button>
+  </div>
+  <div id="estado"></div>
+</section>
+
+<section id="secLista" style="display:none">
+  <div style="font-size:11px;color:#6b7280">Proyecto (número al inicio del nombre):</div>
+  <div class="chips" id="chips"></div>
+  <div class="fila">
+    <button class="prim" id="btnCargar">Encender marcados</button>
+    <button id="btnMarcar">Marcar todos</button>
+    <button id="btnNinguno">Ninguno</button>
+  </div>
+  <div class="lista" id="lista"></div>
+  <details style="margin-top:8px"><summary id="sumExcl">Archivos con FAB que se excluyeron</summary><div id="excluidos"></div></details>
+  <div class="ayuda">Lo que desmarques se recuerda en este navegador. <span class="pill nuevo">nuevo</span> = subido desde tu última búsqueda.</div>
+</section>
+
+<script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
+<script src="config.js?v=1.0"></script>
+<script src="logica.js?v=1.0"></script>
+<script src="app.js?v=1.0"></script>
+</body>
+</html>
