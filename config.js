@@ -17,6 +17,8 @@ window.CONFIG = {
 
   // Modelos que se encienden a la vez (más alto = más rápido, pero el visor puede trabarse)
   lote: 4,
+  // Tiempo máximo de espera por lote antes de marcar un modelo como «no cargó» (segundos)
+  esperaMaxSeg: 600,
 
   // Grupos del proyecto de Trimble Connect que NO pueden usar la extensión
   gruposBloqueados: []

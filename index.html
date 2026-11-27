@@ -36,12 +36,24 @@
   details summary { cursor:pointer; color:var(--azul); font-weight:600; font-size:12px; }
   .excl { font-size:11px; color:#6b7280; padding:2px 0; word-break:break-all; }
   .ayuda { font-size:11px; color:#6b7280; margin-top:4px; }
+  #progreso { margin-top:8px; border:1px solid var(--borde); border-radius:4px; padding:6px 8px; background:#fafbfc; }
+  #progTit { font-size:12px; font-weight:700; color:var(--azul); margin-bottom:4px; }
+  .pbar { height:8px; background:#e5e7eb; border-radius:4px; overflow:hidden; }
+  #progBarra { height:100%; width:0; background:var(--naranja); transition:width .5s; }
+  #progBarra.anim { background-image:linear-gradient(45deg,rgba(255,255,255,.35) 25%,transparent 25%,transparent 50%,rgba(255,255,255,.35) 50%,rgba(255,255,255,.35) 75%,transparent 75%);
+                    background-size:16px 16px; animation:rayas 1s linear infinite; min-width:8%; }
+  @keyframes rayas { from { background-position:0 0; } to { background-position:16px 0; } }
+  .prow { display:flex; gap:6px; font-size:11.5px; padding:2px 0; align-items:center; }
+  .prow .pn { flex:1; word-break:break-all; } .prow .pe { white-space:nowrap; } .prow .pt { width:38px; text-align:right; font-variant-numeric:tabular-nums; color:#6b7280; }
+  .prow.listo .pe { color:#166534; font-weight:700; } .prow.error .pe { color:#b91c1c; font-weight:700; }
+  .prow.cargando .pe, .prow.lento .pe { color:#9a3412; } .prow.espera .pe { color:#9ca3af; }
+  pre { white-space:pre-wrap; font-size:10.5px; background:#f3f4f6; padding:6px; border-radius:4px; max-height:260px; overflow:auto; }
 </style>
 </head>
 <body>
 <header>
   <h1>Modelos NABLA</h1>
-  <small>Carga los modelos de fabricación del proyecto · v1.1</small>
+  <small>Carga los modelos de fabricación del proyecto · v1.2</small>
 </header>
 
 <section>
@@ -49,6 +61,11 @@
   <div class="fila">
     <button class="prim" id="btnBuscar">Buscar modelos</button>
     <button id="btnDescargar">Apagar todos</button>
+  </div>
+  <div id="progreso" style="display:none">
+    <div id="progTit"></div>
+    <div class="pbar"><div id="progBarra"></div></div>
+    <div id="progLista"></div>
   </div>
   <div id="estado"></div>
 </section>
@@ -66,9 +83,16 @@
   <div class="ayuda">Lo que desmarques se recuerda en este navegador. <span class="pill nuevo">nuevo</span> = subido desde tu última búsqueda.</div>
 </section>
 
+<section>
+  <details><summary>Diagnóstico</summary>
+    <button id="btnDiag" style="margin-top:6px;width:100%">Ver modelos del visor y de las carpetas</button>
+    <pre id="diag"></pre>
+  </details>
+</section>
+
 <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-<script src="config.js?v=1.1"></script>
-<script src="logica.js?v=1.1"></script>
-<script src="app.js?v=1.1"></script>
+<script src="config.js?v=1.2"></script>
+<script src="logica.js?v=1.2"></script>
+<script src="app.js?v=1.2"></script>
 </body>
 </html>

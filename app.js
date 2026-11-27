@@ -27,7 +27,9 @@
           var t = d && d.data !== undefined ? d.data : d;
           if (t && t !== "pending" && t !== "denied") { tokTC = t; if (esperaTok) { esperaTok(t); esperaTok = null; } }
         }
-        if (ev === "viewer.onModelStateChanged") { leerCargados().then(pintar).catch(function () {}); }
+        eventos.push(new Date().toLocaleTimeString("es-GT") + " " + ev + (d && d.data !== undefined && typeof d.data !== "string" ? " " + JSON.stringify(d.data).slice(0, 120) : ""));
+        if (eventos.length > 50) eventos.shift();
+        if (ev === "viewer.onModelStateChanged" && !seguimiento) { leerCargados().then(pintar).catch(function () {}); }
       }, 30000);
       var p = await API.project.getProject();
       pid = p && p.id || "";
@@ -108,13 +110,23 @@
     finally { $("btnBuscar").disabled = false; }
   }
 
-  // modelos encendidos ahora en el visor
+  // modelos del visor: specs = todos los que conoce el visor (con su estado); cargados = los encendidos
+  var specs = [], eventos = [];
+  function estaCargado(st) { return !st || /^loaded$/i.test(String(st)); }
   async function leerCargados() {
     cargados = {};
-    try {
-      var l = await API.viewer.getModels("loaded");
-      (l || []).forEach(function (m) { if (!m.state || m.state === "loaded") { cargados[m.id] = 1; if (m.versionId) cargados[m.versionId] = 1; } });
-    } catch (e) {}
+    try { specs = (await API.viewer.getModels()) || []; } catch (e) { specs = []; }
+    var l = [];
+    try { l = (await API.viewer.getModels("loaded")) || []; } catch (e) {}
+    l.concat(specs.filter(function (m) { return /^loaded$/i.test(String(m.state || "")); })).forEach(function (m) {
+      if (estaCargado(m.state)) { cargados[m.id] = 1; if (m.versionId) cargados[m.versionId] = 1; if (m.name) cargados["n:" + m.name] = 1; }
+    });
+  }
+  function enVisor(m) { return !!(cargados[m.id] || cargados[m.versionId] || cargados["n:" + m.name]); }
+  // el id que entiende el visor para un archivo encontrado en las carpetas
+  function specDe(m) {
+    return specs.filter(function (x) { return x.id === m.id || (m.versionId && x.versionId === m.versionId); })[0] ||
+           specs.filter(function (x) { return x.name === m.name; })[0] || null;
   }
 
   // ------------------------------------------------------------ lista
@@ -132,7 +144,7 @@
         carpAnt = m.ruta;
         html += '<div class="carpeta"><input type="checkbox" data-carp="' + esc(m.ruta) + '" title="Marcar / desmarcar la carpeta"> 📁 ' + esc(m.ruta) + "</div>";
       }
-      var on = cargados[m.id] || cargados[m.versionId];
+      var on = enVisor(m);
       html += '<div class="mod"><input type="checkbox" id="m_' + esc(m.id) + '" data-id="' + esc(m.id) + '"' + (des[m.id] ? "" : " checked") + '>' +
         '<label for="m_' + esc(m.id) + '">' + esc(m.name) + "</label>" +
         (m.nuevo ? '<span class="pill nuevo">nuevo</span>' : "") + (on ? '<span class="pill on">encendido</span>' : "") +
@@ -154,30 +166,89 @@
   function recordar(id, marcado) { var d = desmarcados(); if (marcado) delete d[id]; else d[id] = 1; guardarLocal("desmarcados:" + pid, JSON.stringify(d)); }
 
   // ------------------------------------------------------------ encender / apagar
+  // ------------------------------------------------------------ progreso de carga
+  var seguimiento = null;
+  function mmss(seg) { seg = Math.round(seg); return Math.floor(seg / 60) + ":" + ("0" + seg % 60).slice(-2); }
+  function pintarProgreso() {
+    var p = seguimiento, caja = $("progreso");
+    if (!p) { caja.style.display = "none"; return; }
+    caja.style.display = "";
+    var listos = p.items.filter(function (x) { return x.est === "listo"; }).length, ahora = Date.now();
+    var mbTot = p.items.reduce(function (s, x) { return s + (x.m.size || 0); }, 0), mbListo = p.items.filter(function (x) { return x.est === "listo"; }).reduce(function (s, x) { return s + (x.m.size || 0); }, 0);
+    $("progTit").textContent = (p.fin ? "Terminado" : "Encendiendo modelos") + " · " + listos + " de " + p.items.length + " · " + mmss((ahora - p.t0) / 1000);
+    $("progBarra").style.width = (mbTot ? 100 * mbListo / mbTot : 100 * listos / p.items.length).toFixed(0) + "%";
+    $("progBarra").className = p.fin ? "" : "anim";
+    $("progLista").innerHTML = p.items.map(function (x) {
+      var t = x.t1 ? mmss((x.t1 - x.t0) / 1000) : x.t0 ? mmss((ahora - x.t0) / 1000) : "";
+      var txt = { espera: "en espera", cargando: "cargando…", listo: "listo", error: "no cargó", lento: "sigue cargando…" }[x.est];
+      return '<div class="prow ' + x.est + '"><span class="pn">' + esc(x.m.name) + '</span><span class="pe">' + txt + '</span><span class="pt">' + t + "</span></div>";
+    }).join("");
+  }
+
   async function encender() {
     var ids = visibles().filter(function (m) { var c = $("m_" + m.id); return c && c.checked; });
-    var faltan = ids.filter(function (m) { return !(cargados[m.id] || cargados[m.versionId]); });
     if (!ids.length) { estado("No hay modelos marcados.", true); return; }
+    await leerCargados();
+    var faltan = ids.filter(function (m) { return !enVisor(m); });
     if (!faltan.length) { estado("Los " + ids.length + " modelos marcados ya están encendidos."); return; }
     $("btnCargar").disabled = true;
-    var ok = 0, err = [];
+    seguimiento = { t0: Date.now(), items: faltan.map(function (m) { return { m: m, est: "espera" }; }) };
+    var reloj = setInterval(pintarProgreso, 1000);
+    pintarProgreso();
+    estado("");
     try {
-      for (var i = 0; i < faltan.length; i += C.lote) {
-        var lote = faltan.slice(i, i + C.lote), ultimo = i + C.lote >= faltan.length;
-        estado("Encendiendo " + Math.min(i + C.lote, faltan.length) + " de " + faltan.length + "…");
-        try { await API.viewer.toggleModel(lote.map(function (m) { return m.id; }), true, ultimo); ok += lote.length; }
+      for (var i = 0; i < seguimiento.items.length; i += C.lote) {
+        var lote = seguimiento.items.slice(i, i + C.lote), ultimo = i + C.lote >= seguimiento.items.length;
+        lote.forEach(function (x) { x.est = "cargando"; x.t0 = Date.now(); var sp = specDe(x.m); x.idVisor = sp ? sp.id : x.m.id; x.verVisor = sp && sp.versionId || x.m.versionId; });
+        pintarProgreso();
+        try { await API.viewer.toggleModel(lote.map(function (x) { return x.idVisor; }), true, ultimo); }
         catch (e) {
-          // respaldo: por versión, uno por uno
           for (var k = 0; k < lote.length; k++) {
-            try { await API.viewer.toggleModelVersion({ modelId: lote[k].id, versionId: lote[k].versionId }, true, ultimo); ok++; }
-            catch (e2) { err.push(lote[k].name); }
+            try { await API.viewer.toggleModelVersion({ modelId: lote[k].idVisor, versionId: lote[k].verVisor }, true, ultimo); }
+            catch (e2) { lote[k].est = "error"; lote[k].t1 = Date.now(); lote[k].motivo = e2 && e2.message || String(e2); }
           }
         }
+        await esperarLote(lote);
       }
+    } finally {
+      clearInterval(reloj);
+      seguimiento.fin = true; pintarProgreso();
       await leerCargados(); pintar();
-      estado(ok + " modelos encendidos" + (ids.length - faltan.length ? " (" + (ids.length - faltan.length) + " ya estaban)" : "") +
-        (err.length ? " · no se pudieron cargar: " + err.join(", ") : "") + ".", !!err.length);
-    } finally { $("btnCargar").disabled = false; }
+      var ok = seguimiento.items.filter(function (x) { return x.est === "listo"; }).length;
+      var mal = seguimiento.items.filter(function (x) { return x.est !== "listo"; });
+      estado(ok + " de " + seguimiento.items.length + " modelos encendidos en " + mmss((Date.now() - seguimiento.t0) / 1000) +
+        (mal.length ? ". Sin confirmar: " + mal.map(function (x) { return x.m.name; }).join(", ") + " (revisa «Diagnóstico»)" : "") + ".", !!mal.length);
+      $("btnCargar").disabled = false;
+    }
+  }
+
+  // revisa cada 2 s si los modelos del lote ya aparecen como cargados en el visor
+  async function esperarLote(lote) {
+    var limite = Date.now() + (C.esperaMaxSeg || 600) * 1000;
+    while (Date.now() < limite) {
+      var pend = lote.filter(function (x) { return x.est === "cargando" || x.est === "lento"; });
+      if (!pend.length) return;
+      await new Promise(function (r) { setTimeout(r, 2000); });
+      await leerCargados();
+      pend.forEach(function (x) {
+        if (cargados[x.idVisor] || enVisor(x.m)) { x.est = "listo"; x.t1 = Date.now(); }
+        else if (Date.now() - x.t0 > 120000) x.est = "lento";
+      });
+      pintarProgreso();
+    }
+    lote.forEach(function (x) { if (x.est !== "listo" && x.est !== "error") { x.est = "error"; x.t1 = Date.now(); x.motivo = "el visor no lo reportó cargado en " + (C.esperaMaxSeg || 600) + " s"; } });
+  }
+
+  // ------------------------------------------------------------ diagnóstico
+  async function diagnostico() {
+    await leerCargados();
+    var txt = "Modelos que conoce el visor (getModels): " + specs.length + "\n" +
+      specs.slice(0, 60).map(function (m) { return "  " + (m.state || "?") + " · " + m.name + " · id " + m.id + (m.versionId ? " · ver " + m.versionId : ""); }).join("\n") +
+      "\n\nModelos encontrados en carpetas:\n" +
+      modelos.map(function (m) { var sp = specDe(m); return "  " + m.name + " · archivo " + m.id + " · ver " + (m.versionId || "-") + " → visor: " + (sp ? sp.id + " (" + (sp.state || "?") + ")" : "NO lo conoce"); }).join("\n");
+    if (seguimiento) txt += "\n\nÚltima carga:\n" + seguimiento.items.map(function (x) { return "  " + x.m.name + " · " + x.est + " · id usado " + x.idVisor + (x.motivo ? " · " + x.motivo : ""); }).join("\n");
+    txt += "\n\nEventos recientes del visor:\n  " + (eventos.slice(-15).join("\n  ") || "(ninguno)");
+    $("diag").textContent = txt;
   }
 
   async function apagarTodos() {
@@ -195,6 +266,7 @@
   $("btnBuscar").addEventListener("click", buscar);
   $("btnCargar").addEventListener("click", encender);
   $("btnDescargar").addEventListener("click", apagarTodos);
+  $("btnDiag").addEventListener("click", diagnostico);
   $("chips").addEventListener("click", function (ev) {
     var b = ev.target.closest("button.chip"); if (!b) return;
     filtroProy[b.dataset.p] = !filtroProy[b.dataset.p]; pintar();
