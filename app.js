@@ -282,5 +282,106 @@
   $("btnMarcar").addEventListener("click", function () { visibles().forEach(function (m) { var c = $("m_" + m.id); if (c) { c.checked = true; recordar(m.id, true); } }); actualizarCarpetas(); });
   $("btnNinguno").addEventListener("click", function () { visibles().forEach(function (m) { var c = $("m_" + m.id); if (c) { c.checked = false; recordar(m.id, false); } }); actualizarCarpetas(); });
 
+  // ------------------------------------------------------------ buscador de ensambles
+  // índice por modelo: idx[modelId] = { marca: [{ id, asm }] } ; se lee solo una vez por modelo encendido
+  var idx = {}, nombresMod = {}, indexando = null;
+  async function indexarCargados() {
+    var objs = await API.viewer.getObjects();
+    var vivos = {};
+    (objs || []).forEach(function (m) { vivos[m.modelId] = 1; });
+    Object.keys(idx).forEach(function (mid) { if (!vivos[mid]) delete idx[mid]; });   // modelos apagados
+    var nuevos = (objs || []).filter(function (m) { return !idx[m.modelId]; });
+    if (!nuevos.length) return;
+    try { (await API.viewer.getModels()).forEach(function (m) { nombresMod[m.id] = m.name; }); } catch (e) {}
+    var total = nuevos.reduce(function (s, m) { return s + (m.objects || []).length; }, 0), hechos = 0, t0 = Date.now();
+    for (var a = 0; a < nuevos.length; a++) {
+      var mid = nuevos[a].modelId, ids = (nuevos[a].objects || []).map(function (o) { return o.id; }), mapa = {};
+      for (var i = 0; i < ids.length; i += 2000) {
+        var props = await API.viewer.getObjectProperties(mid, ids.slice(i, i + 2000));
+        (props || []).forEach(function (o) {
+          var r = L.marcaDeObjeto(o, C.propiedadesMarca || []);
+          if (r) (mapa[r.marca] = mapa[r.marca] || []).push({ id: o.id, asm: /ASSEMBLY/i.test(String(o.class || "")) });
+        });
+        hechos += Math.min(2000, ids.length - i);
+        $("estBuscar").textContent = "Leyendo marcas de " + nuevos.length + " modelo(s) nuevo(s)… " + Math.round(100 * hechos / total) + "% · " +
+          Math.round((Date.now() - t0) / 1000) + " s (solo la primera vez)";
+      }
+      idx[mid] = mapa;
+    }
+  }
+
+  // agrupa coincidencias por marca: una "instancia" = un objeto ensamble; si la marca solo está en piezas, se cuentan piezas
+  function coincidencias(f) {
+    var por = {};
+    Object.keys(idx).forEach(function (mid) {
+      Object.keys(idx[mid]).forEach(function (m) {
+        var tipo = f(m); if (!tipo) return;
+        var r = por[m] = por[m] || { marca: m, exacta: tipo === 2, items: [] };
+        idx[mid][m].forEach(function (x) { r.items.push({ modelId: mid, id: x.id, asm: x.asm }); });
+      });
+    });
+    return Object.keys(por).map(function (m) {
+      var r = por[m], asm = r.items.filter(function (x) { return x.asm; });
+      r.objetivo = asm.length ? asm : r.items;            // si hay objeto ensamble, se usa ese
+      r.n = r.objetivo.length; r.esAsm = asm.length > 0;
+      r.modelos = Object.keys(r.objetivo.reduce(function (o, x) { o[x.modelId] = 1; return o; }, {}));
+      return r;
+    }).sort(function (a, b) { return (b.exacta - a.exacta) || a.marca.localeCompare(b.marca, "es", { numeric: true }); });
+  }
+
+  var ultimos = [];
+  async function buscarEnsamble() {
+    var f = L.buscador($("txtBuscar").value);
+    if (!f) return;
+    if (indexando) return;
+    $("btnBuscarEns").disabled = true;
+    try {
+      indexando = indexarCargados(); await indexando;
+      if (!Object.keys(idx).length) { $("estBuscar").textContent = "No hay modelos encendidos. Enciéndelos abajo y vuelve a buscar."; $("resBuscar").innerHTML = ""; return; }
+      ultimos = coincidencias(f);
+      if (!ultimos.length) { $("estBuscar").textContent = "No encontré esa marca en los " + Object.keys(idx).length + " modelos encendidos."; $("resBuscar").innerHTML = ""; return; }
+      var tot = ultimos.reduce(function (s, r) { return s + r.n; }, 0);
+      $("estBuscar").textContent = ultimos.length + " marcas · " + tot + " ensambles. Clic para seleccionar y acercar.";
+      var lst = ultimos.slice(0, C.maxResultados || 60);
+      $("resBuscar").innerHTML = (ultimos.length > 1 ? '<div class="res todos" data-i="*">Seleccionar todas (' + ultimos.length + " marcas, " + tot + ")</div>" : "") +
+        lst.map(function (r, i) {
+          var mods = r.modelos.map(function (m) { return nombresMod[m] || m; });
+          return '<div class="res" data-i="' + i + '" title="' + esc(mods.join("\n")) + '"><b>' + esc(r.marca) + "</b>" +
+            (r.esAsm ? "" : ' <span style="color:#9ca3af;font-size:11px">(piezas)</span>') +
+            '<span class="n">' + (r.esAsm ? "×" + r.n : r.n + (r.n === 1 ? " pieza" : " piezas")) + "<br>" + (mods.length === 1 ? esc(mods[0].replace(/\.(ifc|trb)$/i, "").slice(0, 34)) : mods.length + " modelos") + "</span></div>";
+        }).join("") + (ultimos.length > lst.length ? '<div class="ayuda">… y ' + (ultimos.length - lst.length) + " más; escribe más letras para afinar.</div>" : "");
+      if (ultimos.length === 1 || (ultimos[0].exacta && !(ultimos[1] && ultimos[1].exacta))) await seleccionarRes([ultimos[0]]);
+    } catch (e) { $("estBuscar").textContent = "Error al buscar: " + (e.message || e); }
+    finally { indexando = null; $("btnBuscarEns").disabled = false; }
+  }
+
+  async function seleccionarRes(lista) {
+    var objetivo = [];
+    lista.forEach(function (r) { Array.prototype.push.apply(objetivo, r.objetivo); });
+    // para los objetos ensamble se agregan sus piezas, así se resalta todo el ensamble
+    var conHijos = await Promise.all(objetivo.map(async function (x) {
+      if (!x.asm) return [x.id];
+      try { var h = await API.viewer.getHierarchyChildren(x.modelId, [x.id], 4, true); return [x.id].concat((h || []).map(function (e) { return e.id; })); }
+      catch (e) { return [x.id]; }
+    }));
+    var por = {};
+    objetivo.forEach(function (x, i) { (por[x.modelId] = por[x.modelId] || []).push.apply(por[x.modelId], conHijos[i]); });
+    var sel = { modelObjectIds: Object.keys(por).map(function (m) { return { modelId: m, objectRuntimeIds: por[m] }; }) };
+    if ($("chkSolo").checked) {
+      try { await API.viewer.isolateEntities(sel.modelObjectIds.map(function (g) { return { modelId: g.modelId, entityIds: g.objectRuntimeIds }; })); } catch (e) {}
+    }
+    await API.viewer.setSelection(sel, "set");
+    await API.viewer.setCamera(sel, { animationTime: 500 }).catch(function () {});
+    $("estBuscar").textContent = "Seleccionado: " + lista.map(function (r) { return r.marca; }).slice(0, 8).join(", ") + (lista.length > 8 ? "…" : "") +
+      " · " + objetivo.length + " ensambles" + ($("chkSolo").checked ? " (se muestra solo esto; «Restablecer modelo» en la barra vuelve a mostrar todo)" : "") + ".";
+  }
+
+  $("btnBuscarEns").addEventListener("click", buscarEnsamble);
+  $("txtBuscar").addEventListener("keydown", function (e) { if (e.key === "Enter") buscarEnsamble(); });
+  $("resBuscar").addEventListener("click", function (ev) {
+    var d = ev.target.closest(".res"); if (!d) return;
+    seleccionarRes(d.dataset.i === "*" ? ultimos : [ultimos[+d.dataset.i]]).catch(function (e) { $("estBuscar").textContent = "No se pudo seleccionar: " + (e.message || e); });
+  });
+
   conectar();
 })();

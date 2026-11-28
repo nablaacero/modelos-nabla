@@ -20,6 +20,17 @@ window.CONFIG = {
   // Tiempo máximo de espera por lote antes de marcar un modelo como «no cargó» (segundos)
   esperaMaxSeg: 600,
 
+  // --- Buscador de ensambles: dónde está la marca del ensamble (se prueban en este orden) ---
+  // "Product.Name" solo se usa en objetos ensamble (en las piezas es BEAM, PLATE…)
+  propiedadesMarca: [
+    "Product.Name",
+    "AISC_EM 11_Pset_Piece Identification.Piece Mark",
+    "Tekla Assembly.Assembly/Cast unit Mark",
+    "Tekla Assembly.ASSEMBLY_POS",
+    "Nabla Aceros.MainPartMark"
+  ],
+  maxResultados: 60,
+
   // Grupos del proyecto de Trimble Connect que NO pueden usar la extensión
   gruposBloqueados: []
 };

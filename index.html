@@ -36,6 +36,9 @@
   details summary { cursor:pointer; color:var(--azul); font-weight:600; font-size:12px; }
   .excl { font-size:11px; color:#6b7280; padding:2px 0; word-break:break-all; }
   .ayuda { font-size:11px; color:#6b7280; margin-top:4px; }
+  .res { display:flex; align-items:center; gap:6px; padding:4px 4px; border-bottom:1px solid #eef0f3; cursor:pointer; font-size:12.5px; }
+  .res:hover { background:#eef2f8; } .res b { color:var(--azul); } .res .n { margin-left:auto; color:#6b7280; font-size:11px; white-space:nowrap; text-align:right; }
+  .res.todos { font-weight:600; color:var(--naranja); }
   #progreso { margin-top:8px; border:1px solid var(--borde); border-radius:4px; padding:6px 8px; background:#fafbfc; }
   #progTit { font-size:12px; font-weight:700; color:var(--azul); margin-bottom:4px; }
   .pbar { height:8px; background:#e5e7eb; border-radius:4px; overflow:hidden; }
@@ -53,8 +56,18 @@
 <body>
 <header>
   <h1>Modelos NABLA</h1>
-  <small>Carga los modelos de fabricación del proyecto · v1.2</small>
+  <small>Carga los modelos de fabricación del proyecto · v1.3</small>
 </header>
+
+<section>
+  <div style="display:flex;gap:6px">
+    <input type="text" id="txtBuscar" placeholder="Buscar ensamble (ej. CL9019, VT81*, BC80)" style="flex:1;padding:7px 8px;border:1px solid var(--borde);border-radius:4px;font-size:13px">
+    <button class="prim" id="btnBuscarEns" style="flex:none;padding:7px 12px">Buscar</button>
+  </div>
+  <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:6px;cursor:pointer"><input type="checkbox" id="chkSolo"> Mostrar solo lo encontrado</label>
+  <div id="estBuscar" class="ayuda"></div>
+  <div id="resBuscar" class="lista" style="max-height:240px"></div>
+</section>
 
 <section>
   <div class="regla" id="regla"></div>
@@ -91,8 +104,8 @@
 </section>
 
 <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-<script src="config.js?v=1.2"></script>
-<script src="logica.js?v=1.2"></script>
-<script src="app.js?v=1.2"></script>
+<script src="config.js?v=1.3"></script>
+<script src="logica.js?v=1.3"></script>
+<script src="app.js?v=1.3"></script>
 </body>
 </html>

@@ -29,7 +29,49 @@
     return m ? m[1] : "otros";
   }
 
-  var api = { evaluar: evaluar, tienePalabra: tienePalabra, proyectoDe: proyectoDe };
+  // marca de ensamble de un objeto de Trimble Connect según la lista de propiedades candidatas
+  function marcaDeObjeto(obj, candidatos) {
+    var esAsm = /ASSEMBLY/i.test(String(obj.class || ""));
+    for (var c = 0; c < candidatos.length; c++) {
+      var cand = candidatos[c], p = cand.lastIndexOf(".");
+      var set = cand.slice(0, p), prop = cand.slice(p + 1);
+      if (set === "Product") {
+        if (!esAsm) continue;
+        var pv = obj.product && obj.product[prop.charAt(0).toLowerCase() + prop.slice(1)];
+        if (pv && /[A-Za-z]/.test(String(pv))) return { marca: String(pv).trim().toUpperCase(), fuente: cand };
+        continue;
+      }
+      var sets = obj.properties || [];
+      for (var s = 0; s < sets.length; s++) {
+        if (String(sets[s].name || "").toLowerCase() !== set.toLowerCase()) continue;
+        var ps = sets[s].properties || [];
+        for (var k = 0; k < ps.length; k++) {
+          var v = ps[k].value;
+          if (String(ps[k].name || "").toLowerCase() === prop.toLowerCase() && v !== null && v !== undefined && /[A-Za-z]/.test(String(v)))
+            return { marca: String(v).replace(/\(\?\)/g, "").trim().toUpperCase(), fuente: cand };
+        }
+      }
+    }
+    return null;
+  }
+
+  // texto de búsqueda -> función que dice si una marca coincide ("CL91" = contiene; "CL9019" exacta primero; * comodín; varias con coma)
+  function buscador(texto) {
+    var partes = String(texto || "").toUpperCase().split(/[,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!partes.length) return null;
+    var res = partes.map(function (p) {
+      if (p.indexOf("*") >= 0) return { re: new RegExp("^" + p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$"), exacta: false };
+      return { txt: p };
+    });
+    return function (m) {
+      for (var i = 0; i < res.length; i++) {
+        if (res[i].re ? res[i].re.test(m) : m.indexOf(res[i].txt) >= 0) return res[i].re ? 1 : (m === res[i].txt ? 2 : 1);
+      }
+      return 0;
+    };
+  }
+
+  var api = { marcaDeObjeto: marcaDeObjeto, buscador: buscador, evaluar: evaluar, tienePalabra: tienePalabra, proyectoDe: proyectoDe };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.LogicaMod = api;
 })(this);
