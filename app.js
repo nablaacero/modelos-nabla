@@ -353,9 +353,19 @@
       indexando = indexarCargados(); await indexando;
       if (!Object.keys(idx).length) { $("estBuscar").textContent = "No hay modelos encendidos. Enciéndelos abajo y vuelve a buscar."; $("resBuscar").innerHTML = ""; return; }
       ultimos = coincidencias(f);
+      var aviso = "";
+      if (!ultimos.length) {
+        // no está en este modo: se prueba en el otro (ensamble <-> pieza) y se cambia solo
+        var otro = modoBus === "asm" ? "pza" : "asm", antes = modoBus;
+        modoBus = otro; var alt = coincidencias(f);
+        if (alt.length) {
+          ultimos = alt; marcarModo(otro);
+          aviso = "No es " + (antes === "asm" ? "marca de ensamble" : "marca de pieza") + "; se encontró como " + (otro === "pza" ? "pieza" : "ensamble") + ". ";
+        } else modoBus = antes;
+      }
       if (!ultimos.length) { $("estBuscar").textContent = "No encontré esa marca en los " + Object.keys(idx).length + " modelos encendidos."; $("resBuscar").innerHTML = ""; return; }
       var tot = ultimos.reduce(function (s, r) { return s + r.n; }, 0);
-      $("estBuscar").textContent = ultimos.length + " marcas · " + tot + (modoBus === "pza" ? " piezas" : " ensambles") + ". Clic para seleccionar y acercar.";
+      $("estBuscar").textContent = aviso + ultimos.length + " marcas · " + tot + (modoBus === "pza" ? " piezas" : " ensambles") + ". Clic para seleccionar y acercar.";
       var lst = ultimos.slice(0, C.maxResultados || 60);
       $("resBuscar").innerHTML = (ultimos.length > 1 ? '<div class="res todos" data-i="*">Seleccionar todas (' + ultimos.length + " marcas, " + tot + ")</div>" : "") +
         lst.map(function (r, i) {
@@ -365,7 +375,10 @@
             (r.esAsm || r.esPieza ? "" : ' <span style="color:#9ca3af;font-size:11px">(piezas)</span>') + enTxt + "</span>" +
             '<span class="n">' + (r.esAsm ? "×" + r.n : r.n + (r.n === 1 ? " pieza" : " piezas")) + "<br>" + (mods.length === 1 ? esc(mods[0].replace(/\.(ifc|trb)$/i, "").slice(0, 34)) : mods.length + " modelos") + "</span></div>";
         }).join("") + (ultimos.length > lst.length ? '<div class="ayuda">… y ' + (ultimos.length - lst.length) + " más; escribe más letras para afinar.</div>" : "");
-      if (ultimos.length === 1 || (ultimos[0].exacta && !(ultimos[1] && ultimos[1].exacta))) await seleccionarRes([ultimos[0]]);
+      if (ultimos.length === 1 || (ultimos[0].exacta && !(ultimos[1] && ultimos[1].exacta))) {
+        await seleccionarRes([ultimos[0]]);
+        if (aviso) $("estBuscar").textContent = aviso + $("estBuscar").textContent;
+      }
     } catch (e) { $("estBuscar").textContent = "Error al buscar: " + (e.message || e); }
     finally { indexando = null; $("btnBuscarEns").disabled = false; }
   }
@@ -392,11 +405,14 @@
   }
 
   $("btnBuscarEns").addEventListener("click", buscarEnsamble);
+  function marcarModo(m) {
+    modoBus = m;
+    Array.prototype.forEach.call(document.querySelectorAll("#modoBus button"), function (x) { x.classList.toggle("act", x.dataset.m === m); });
+    $("txtBuscar").placeholder = m === "pza" ? "Buscar pieza (ej. w105, a12, PL*)" : "Buscar ensamble (ej. CL9019, VT81*, BC80)";
+  }
   $("modoBus").addEventListener("click", function (ev) {
-    var b = ev.target.closest("button"); if (!b || b.dataset.m === modoBus) return;
-    modoBus = b.dataset.m;
-    Array.prototype.forEach.call(document.querySelectorAll("#modoBus button"), function (x) { x.classList.toggle("act", x === b); });
-    $("txtBuscar").placeholder = modoBus === "pza" ? "Buscar pieza (ej. w105, a12, PL*)" : "Buscar ensamble (ej. CL9019, VT81*, BC80)";
+    var b = ev.target.closest("button"); if (!b || b.dataset.m === modoBus || indexando) return;
+    marcarModo(b.dataset.m);
     $("resBuscar").innerHTML = ""; $("estBuscar").textContent = "";
     if ($("txtBuscar").value.trim()) buscarEnsamble();
   });
