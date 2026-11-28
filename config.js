@@ -29,6 +29,15 @@ window.CONFIG = {
     "Tekla Assembly.ASSEMBLY_POS",
     "Nabla Aceros.MainPartMark"
   ],
+  // Dónde está la marca de la PIEZA (single part); solo en objetos que no son ensamble
+  // "Product.Name" de una pieza solo cuenta si tiene número (w105 sí; BEAM / PLATE no)
+  propiedadesPieza: [
+    "Nabla Aceros.SinglePartMark",
+    "Product.Name",
+    "AISC_EM 11_Pset_Piece Identification.Piece Mark",
+    "Tekla Common.Part mark",
+    "Tekla Common.Part position"
+  ],
   maxResultados: 60,
 
   // Grupos del proyecto de Trimble Connect que NO pueden usar la extensión

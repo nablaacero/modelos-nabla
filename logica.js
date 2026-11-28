@@ -55,6 +55,25 @@
     return null;
   }
 
+  // marca de PIEZA (single part) de un objeto que no es ensamble
+  function marcaPieza(obj, candidatos) {
+    if (/ASSEMBLY/i.test(String(obj.class || ""))) return null;
+    for (var c = 0; c < candidatos.length; c++) {
+      var cand = candidatos[c], p = cand.lastIndexOf(".");
+      var set = cand.slice(0, p), prop = cand.slice(p + 1), v = null;
+      if (set === "Product") v = obj.product && obj.product[prop.charAt(0).toLowerCase() + prop.slice(1)];
+      else {
+        var sets = obj.properties || [];
+        for (var s = 0; s < sets.length && v === null; s++) {
+          if (String(sets[s].name || "").toLowerCase() !== set.toLowerCase()) continue;
+          (sets[s].properties || []).forEach(function (q) { if (v === null && String(q.name || "").toLowerCase() === prop.toLowerCase()) v = q.value; });
+        }
+      }
+      if (v !== null && v !== undefined && /[A-Za-z]/.test(String(v)) && /\d/.test(String(v))) return { marca: String(v).trim().toUpperCase(), orig: String(v).trim(), fuente: cand };
+    }
+    return null;
+  }
+
   // texto de búsqueda -> función que dice si una marca coincide ("CL91" = contiene; "CL9019" exacta primero; * comodín; varias con coma)
   function buscador(texto) {
     var partes = String(texto || "").toUpperCase().split(/[,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
@@ -71,7 +90,7 @@
     };
   }
 
-  var api = { marcaDeObjeto: marcaDeObjeto, buscador: buscador, evaluar: evaluar, tienePalabra: tienePalabra, proyectoDe: proyectoDe };
+  var api = { marcaPieza: marcaPieza, marcaDeObjeto: marcaDeObjeto, buscador: buscador, evaluar: evaluar, tienePalabra: tienePalabra, proyectoDe: proyectoDe };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else raiz.LogicaMod = api;
 })(this);

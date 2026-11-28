@@ -283,8 +283,8 @@
   $("btnNinguno").addEventListener("click", function () { visibles().forEach(function (m) { var c = $("m_" + m.id); if (c) { c.checked = false; recordar(m.id, false); } }); actualizarCarpetas(); });
 
   // ------------------------------------------------------------ buscador de ensambles
-  // índice por modelo: idx[modelId] = { marca: [{ id, asm }] } ; se lee solo una vez por modelo encendido
-  var idx = {}, nombresMod = {}, indexando = null;
+  // índice por modelo: idx[modelId] = { asm: { marca: [{ id, asm }] }, pza: { marca: [{ id, en }] } }; se lee una vez por modelo encendido
+  var idx = {}, nombresMod = {}, indexando = null, modoBus = "asm";
   async function indexarCargados() {
     var objs = await API.viewer.getObjects();
     var vivos = {};
@@ -295,35 +295,49 @@
     try { (await API.viewer.getModels()).forEach(function (m) { nombresMod[m.id] = m.name; }); } catch (e) {}
     var total = nuevos.reduce(function (s, m) { return s + (m.objects || []).length; }, 0), hechos = 0, t0 = Date.now();
     for (var a = 0; a < nuevos.length; a++) {
-      var mid = nuevos[a].modelId, ids = (nuevos[a].objects || []).map(function (o) { return o.id; }), mapa = {};
+      var mid = nuevos[a].modelId, ids = (nuevos[a].objects || []).map(function (o) { return o.id; }), mapa = {}, piezas = {};
       for (var i = 0; i < ids.length; i += 2000) {
         var props = await API.viewer.getObjectProperties(mid, ids.slice(i, i + 2000));
         (props || []).forEach(function (o) {
           var r = L.marcaDeObjeto(o, C.propiedadesMarca || []);
-          if (r) (mapa[r.marca] = mapa[r.marca] || []).push({ id: o.id, asm: /ASSEMBLY/i.test(String(o.class || "")) });
+          var esAsm = /ASSEMBLY/i.test(String(o.class || ""));
+          if (r) (mapa[r.marca] = mapa[r.marca] || []).push({ id: o.id, asm: esAsm });
+          var pz = L.marcaPieza(o, C.propiedadesPieza || []);
+          // para la pieza se guarda también la marca de su ensamble (si la pieza la trae), para decir «va en CL8100…»
+          if (pz) (piezas[pz.marca] = piezas[pz.marca] || []).push({ id: o.id, en: r && !esAsm ? r.marca : "", orig: pz.orig });
         });
         hechos += Math.min(2000, ids.length - i);
         $("estBuscar").textContent = "Leyendo marcas de " + nuevos.length + " modelo(s) nuevo(s)… " + Math.round(100 * hechos / total) + "% · " +
           Math.round((Date.now() - t0) / 1000) + " s (solo la primera vez)";
       }
-      idx[mid] = mapa;
+      idx[mid] = { asm: mapa, pza: piezas };
     }
   }
 
-  // agrupa coincidencias por marca: una "instancia" = un objeto ensamble; si la marca solo está en piezas, se cuentan piezas
+  // agrupa coincidencias por marca.
+  // Ensamble: una instancia = un objeto ensamble (si la marca solo está en piezas, se cuentan piezas).
+  // Pieza: cada objeto pieza; se anota en qué ensambles va.
   function coincidencias(f) {
     var por = {};
     Object.keys(idx).forEach(function (mid) {
-      Object.keys(idx[mid]).forEach(function (m) {
+      var tabla = idx[mid][modoBus] || {};
+      Object.keys(tabla).forEach(function (m) {
         var tipo = f(m); if (!tipo) return;
         var r = por[m] = por[m] || { marca: m, exacta: tipo === 2, items: [] };
-        idx[mid][m].forEach(function (x) { r.items.push({ modelId: mid, id: x.id, asm: x.asm }); });
+        tabla[m].forEach(function (x) { if (x.orig) r.mostrar = r.mostrar || x.orig; r.items.push({ modelId: mid, id: x.id, asm: !!x.asm, en: x.en || "" }); });
       });
     });
     return Object.keys(por).map(function (m) {
-      var r = por[m], asm = r.items.filter(function (x) { return x.asm; });
-      r.objetivo = asm.length ? asm : r.items;            // si hay objeto ensamble, se usa ese
-      r.n = r.objetivo.length; r.esAsm = asm.length > 0;
+      var r = por[m];
+      if (modoBus === "asm") {
+        var asm = r.items.filter(function (x) { return x.asm; });
+        r.objetivo = asm.length ? asm : r.items; r.esAsm = asm.length > 0;
+      } else {
+        r.objetivo = r.items; r.esAsm = false; r.esPieza = true;
+        var en = {}; r.items.forEach(function (x) { if (x.en) en[x.en] = (en[x.en] || 0) + 1; });
+        r.en = Object.keys(en).sort(function (a, b) { return a.localeCompare(b, "es", { numeric: true }); }).map(function (k) { return k + (en[k] > 1 ? " (" + en[k] + ")" : ""); });
+      }
+      r.n = r.objetivo.length;
       r.modelos = Object.keys(r.objetivo.reduce(function (o, x) { o[x.modelId] = 1; return o; }, {}));
       return r;
     }).sort(function (a, b) { return (b.exacta - a.exacta) || a.marca.localeCompare(b.marca, "es", { numeric: true }); });
@@ -341,13 +355,14 @@
       ultimos = coincidencias(f);
       if (!ultimos.length) { $("estBuscar").textContent = "No encontré esa marca en los " + Object.keys(idx).length + " modelos encendidos."; $("resBuscar").innerHTML = ""; return; }
       var tot = ultimos.reduce(function (s, r) { return s + r.n; }, 0);
-      $("estBuscar").textContent = ultimos.length + " marcas · " + tot + " ensambles. Clic para seleccionar y acercar.";
+      $("estBuscar").textContent = ultimos.length + " marcas · " + tot + (modoBus === "pza" ? " piezas" : " ensambles") + ". Clic para seleccionar y acercar.";
       var lst = ultimos.slice(0, C.maxResultados || 60);
       $("resBuscar").innerHTML = (ultimos.length > 1 ? '<div class="res todos" data-i="*">Seleccionar todas (' + ultimos.length + " marcas, " + tot + ")</div>" : "") +
         lst.map(function (r, i) {
           var mods = r.modelos.map(function (m) { return nombresMod[m] || m; });
-          return '<div class="res" data-i="' + i + '" title="' + esc(mods.join("\n")) + '"><b>' + esc(r.marca) + "</b>" +
-            (r.esAsm ? "" : ' <span style="color:#9ca3af;font-size:11px">(piezas)</span>') +
+          var enTxt = r.esPieza && r.en.length ? '<span class="en">en ' + esc(r.en.slice(0, 6).join(", ")) + (r.en.length > 6 ? " y " + (r.en.length - 6) + " más" : "") + "</span>" : "";
+          return '<div class="res" data-i="' + i + '" title="' + esc(mods.join("\n") + (r.esPieza && r.en.length ? "\nEnsambles: " + r.en.join(", ") : "")) + '"><span><b>' + esc(r.mostrar || r.marca) + "</b>" +
+            (r.esAsm || r.esPieza ? "" : ' <span style="color:#9ca3af;font-size:11px">(piezas)</span>') + enTxt + "</span>" +
             '<span class="n">' + (r.esAsm ? "×" + r.n : r.n + (r.n === 1 ? " pieza" : " piezas")) + "<br>" + (mods.length === 1 ? esc(mods[0].replace(/\.(ifc|trb)$/i, "").slice(0, 34)) : mods.length + " modelos") + "</span></div>";
         }).join("") + (ultimos.length > lst.length ? '<div class="ayuda">… y ' + (ultimos.length - lst.length) + " más; escribe más letras para afinar.</div>" : "");
       if (ultimos.length === 1 || (ultimos[0].exacta && !(ultimos[1] && ultimos[1].exacta))) await seleccionarRes([ultimos[0]]);
@@ -358,7 +373,7 @@
   async function seleccionarRes(lista) {
     var objetivo = [];
     lista.forEach(function (r) { Array.prototype.push.apply(objetivo, r.objetivo); });
-    // para los objetos ensamble se agregan sus piezas, así se resalta todo el ensamble
+    // para los objetos ensamble se agregan sus piezas, así se resalta todo el ensamble (en modo pieza solo la pieza)
     var conHijos = await Promise.all(objetivo.map(async function (x) {
       if (!x.asm) return [x.id];
       try { var h = await API.viewer.getHierarchyChildren(x.modelId, [x.id], 4, true); return [x.id].concat((h || []).map(function (e) { return e.id; })); }
@@ -372,11 +387,19 @@
     }
     await API.viewer.setSelection(sel, "set");
     await API.viewer.setCamera(sel, { animationTime: 500 }).catch(function () {});
-    $("estBuscar").textContent = "Seleccionado: " + lista.map(function (r) { return r.marca; }).slice(0, 8).join(", ") + (lista.length > 8 ? "…" : "") +
-      " · " + objetivo.length + " ensambles" + ($("chkSolo").checked ? " (se muestra solo esto; «Restablecer modelo» en la barra vuelve a mostrar todo)" : "") + ".";
+    $("estBuscar").textContent = "Seleccionado: " + lista.map(function (r) { return r.mostrar || r.marca; }).slice(0, 8).join(", ") + (lista.length > 8 ? "…" : "") +
+      " · " + objetivo.length + (modoBus === "pza" ? " piezas" : " ensambles") + ($("chkSolo").checked ? " (se muestra solo esto; «Restablecer modelo» en la barra vuelve a mostrar todo)" : "") + ".";
   }
 
   $("btnBuscarEns").addEventListener("click", buscarEnsamble);
+  $("modoBus").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button"); if (!b || b.dataset.m === modoBus) return;
+    modoBus = b.dataset.m;
+    Array.prototype.forEach.call(document.querySelectorAll("#modoBus button"), function (x) { x.classList.toggle("act", x === b); });
+    $("txtBuscar").placeholder = modoBus === "pza" ? "Buscar pieza (ej. w105, a12, PL*)" : "Buscar ensamble (ej. CL9019, VT81*, BC80)";
+    $("resBuscar").innerHTML = ""; $("estBuscar").textContent = "";
+    if ($("txtBuscar").value.trim()) buscarEnsamble();
+  });
   $("txtBuscar").addEventListener("keydown", function (e) { if (e.key === "Enter") buscarEnsamble(); });
   $("resBuscar").addEventListener("click", function (ev) {
     var d = ev.target.closest(".res"); if (!d) return;
