@@ -187,10 +187,14 @@
 
   async function encender() {
     var ids = visibles().filter(function (m) { var c = $("m_" + m.id); return c && c.checked; });
-    if (!ids.length) { estado("No hay modelos marcados.", true); return; }
     await leerCargados();
+    // v1.6: los modelos de la lista que están desmarcados y encendidos se apagan
+    var apagados = await apagarDesmarcados();
+    if (apagados) await leerCargados();
+    var txtOff = apagados ? apagados + (apagados === 1 ? " modelo desmarcado apagado" : " modelos desmarcados apagados") : "";
+    if (!ids.length) { pintar(); estado(txtOff ? txtOff + "." : "No hay modelos marcados.", !txtOff); return; }
     var faltan = ids.filter(function (m) { return !enVisor(m); });
-    if (!faltan.length) { estado("Los " + ids.length + " modelos marcados ya están encendidos."); return; }
+    if (!faltan.length) { pintar(); estado((txtOff ? txtOff + ". " : "") + (ids.length === 1 ? "El modelo marcado ya está encendido." : "Los " + ids.length + " modelos marcados ya están encendidos.")); return; }
     $("btnCargar").disabled = true;
     seguimiento = { t0: Date.now(), items: faltan.map(function (m) { return { m: m, est: "espera" }; }) };
     var reloj = setInterval(pintarProgreso, 1000);
@@ -216,10 +220,28 @@
       await leerCargados(); pintar();
       var ok = seguimiento.items.filter(function (x) { return x.est === "listo"; }).length;
       var mal = seguimiento.items.filter(function (x) { return x.est !== "listo"; });
-      estado(ok + " de " + seguimiento.items.length + " modelos encendidos en " + mmss((Date.now() - seguimiento.t0) / 1000) +
+      estado((txtOff ? txtOff + ". " : "") + ok + " de " + seguimiento.items.length + " modelos encendidos en " + mmss((Date.now() - seguimiento.t0) / 1000) +
         (mal.length ? ". Sin confirmar: " + mal.map(function (x) { return x.m.name; }).join(", ") + " (revisa «Diagnóstico»)" : "") + ".", !!mal.length);
       $("btnCargar").disabled = false;
     }
+  }
+
+  // apaga en el visor los modelos de la lista (filtro actual) que están desmarcados y encendidos
+  async function apagarDesmarcados() {
+    var off = visibles().filter(function (m) { var c = $("m_" + m.id); return c && !c.checked && enVisor(m); });
+    if (!off.length) return 0;
+    var idsOff = off.map(function (m) { var sp = specDe(m); return sp ? sp.id : m.id; });
+    try { await API.viewer.toggleModel(idsOff, false); }
+    catch (e) {
+      for (var k = 0; k < idsOff.length; k++) { try { await API.viewer.toggleModel([idsOff[k]], false); } catch (e2) {} }
+    }
+    // espera breve a que el visor lo refleje
+    for (var t = 0; t < 10; t++) {
+      await leerCargados();
+      if (!off.some(function (m) { return enVisor(m); })) break;
+      await new Promise(function (r) { setTimeout(r, 500); });
+    }
+    return off.length;
   }
 
   // revisa cada 2 s si los modelos del lote ya aparecen como cargados en el visor
