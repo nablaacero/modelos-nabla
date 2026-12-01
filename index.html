@@ -60,7 +60,7 @@
 <body>
 <header>
   <h1>Modelos NABLA</h1>
-  <small>Carga los modelos de fabricación del proyecto · v1.6</small>
+  <small>Carga los modelos de fabricación del proyecto · v1.7</small>
 </header>
 
 <section>
@@ -69,7 +69,14 @@
     <input type="text" id="txtBuscar" placeholder="Buscar ensamble (ej. CL9019, VT81*, BC80)" style="flex:1;padding:7px 8px;border:1px solid var(--borde);border-radius:4px;font-size:13px">
     <button class="prim" id="btnBuscarEns" style="flex:none;padding:7px 12px">Buscar</button>
   </div>
-  <label style="display:flex;align-items:center;gap:6px;font-size:12px;margin-top:6px;cursor:pointer"><input type="checkbox" id="chkSolo"> Mostrar solo lo encontrado</label>
+  <div style="display:flex;align-items:center;gap:6px;margin-top:6px">
+    <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;flex:1"><input type="checkbox" id="chkSolo"> Mostrar solo lo encontrado</label>
+    <button type="button" id="btnTodoBus" style="flex:none;padding:4px 10px;font-size:12px">Mostrar todo</button>
+  </div>
+  <div id="barraBus" style="display:none;gap:6px;margin-top:6px">
+    <button type="button" id="btnSelTodas" style="flex:1;padding:5px 6px;font-size:12px">Seleccionar todas</button>
+    <button type="button" class="prim" id="btnSoloTodas" style="flex:1;padding:5px 6px;font-size:12px">Ver solo estas</button>
+  </div>
   <div id="estBuscar" class="ayuda"></div>
   <div id="resBuscar" class="lista" style="max-height:240px"></div>
 </section>
@@ -109,8 +116,8 @@
 </section>
 
 <script src="https://components.connect.trimble.com/trimble-connect-workspace-api/index.js"></script>
-<script src="config.js?v=1.6"></script>
-<script src="logica.js?v=1.6"></script>
-<script src="app.js?v=1.6"></script>
+<script src="config.js?v=1.7"></script>
+<script src="logica.js?v=1.7"></script>
+<script src="app.js?v=1.7"></script>
 </body>
 </html>

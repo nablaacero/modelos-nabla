@@ -389,7 +389,9 @@
       var tot = ultimos.reduce(function (s, r) { return s + r.n; }, 0);
       $("estBuscar").textContent = aviso + ultimos.length + " marcas · " + tot + (modoBus === "pza" ? " piezas" : " ensambles") + ". Clic para seleccionar y acercar.";
       var lst = ultimos.slice(0, C.maxResultados || 60);
-      $("resBuscar").innerHTML = (ultimos.length > 1 ? '<div class="res todos" data-i="*">Seleccionar todas (' + ultimos.length + " marcas, " + tot + ")</div>" : "") +
+      $("barraBus").style.display = ultimos.length > 1 ? "flex" : "none";
+      $("btnSelTodas").textContent = "Seleccionar todas (" + ultimos.length + ")";
+      $("resBuscar").innerHTML =
         lst.map(function (r, i) {
           var mods = r.modelos.map(function (m) { return nombresMod[m] || m; });
           var enTxt = r.esPieza && r.en.length ? '<span class="en">en ' + esc(r.en.slice(0, 6).join(", ")) + (r.en.length > 6 ? " y " + (r.en.length - 6) + " más" : "") + "</span>" : "";
@@ -397,15 +399,25 @@
             (r.esAsm || r.esPieza ? "" : ' <span style="color:#9ca3af;font-size:11px">(piezas)</span>') + enTxt + "</span>" +
             '<span class="n">' + (r.esAsm ? "×" + r.n : r.n + (r.n === 1 ? " pieza" : " piezas")) + "<br>" + (mods.length === 1 ? esc(mods[0].replace(/\.(ifc|trb)$/i, "").slice(0, 34)) : mods.length + " modelos") + "</span></div>";
         }).join("") + (ultimos.length > lst.length ? '<div class="ayuda">… y ' + (ultimos.length - lst.length) + " más; escribe más letras para afinar.</div>" : "");
-      if (ultimos.length === 1 || (ultimos[0].exacta && !(ultimos[1] && ultimos[1].exacta))) {
-        await seleccionarRes([ultimos[0]]);
+      // v1.7: si escribiste las marcas completas (una o varias separadas por coma) se seleccionan todas de una vez
+      var exactas = ultimos.filter(function (r) { return r.exacta; });
+      if (exactas.length || ultimos.length === 1) {
+        await seleccionarRes(exactas.length ? exactas : [ultimos[0]]);
         if (aviso) $("estBuscar").textContent = aviso + $("estBuscar").textContent;
       }
     } catch (e) { $("estBuscar").textContent = "Error al buscar: " + (e.message || e); }
     finally { indexando = null; $("btnBuscarEns").disabled = false; }
   }
 
-  async function seleccionarRes(lista) {
+  var ultimaSel = null, aislado = false;
+  async function mostrarTodoBus() {
+    try { await API.viewer.setObjectState(undefined, { visible: "reset" }); } catch (e) {}
+    try { await API.viewer.setObjectState(undefined, { visible: true }); } catch (e) {}
+    aislado = false;
+  }
+  async function seleccionarRes(lista, solo) {
+    if (solo === undefined) solo = $("chkSolo").checked;
+    ultimaSel = lista;
     var objetivo = [];
     lista.forEach(function (r) { Array.prototype.push.apply(objetivo, r.objetivo); });
     // para los objetos ensamble se agregan sus piezas, así se resalta todo el ensamble (en modo pieza solo la pieza)
@@ -417,13 +429,13 @@
     var por = {};
     objetivo.forEach(function (x, i) { (por[x.modelId] = por[x.modelId] || []).push.apply(por[x.modelId], conHijos[i]); });
     var sel = { modelObjectIds: Object.keys(por).map(function (m) { return { modelId: m, objectRuntimeIds: por[m] }; }) };
-    if ($("chkSolo").checked) {
-      try { await API.viewer.isolateEntities(sel.modelObjectIds.map(function (g) { return { modelId: g.modelId, entityIds: g.objectRuntimeIds }; })); } catch (e) {}
-    }
+    if (solo) {
+      try { await API.viewer.isolateEntities(sel.modelObjectIds.map(function (g) { return { modelId: g.modelId, entityIds: g.objectRuntimeIds }; })); aislado = true; } catch (e) {}
+    } else if (aislado) await mostrarTodoBus();
     await API.viewer.setSelection(sel, "set");
     await API.viewer.setCamera(sel, { animationTime: 500 }).catch(function () {});
     $("estBuscar").textContent = "Seleccionado: " + lista.map(function (r) { return r.mostrar || r.marca; }).slice(0, 8).join(", ") + (lista.length > 8 ? "…" : "") +
-      " · " + objetivo.length + (modoBus === "pza" ? " piezas" : " ensambles") + ($("chkSolo").checked ? " (se muestra solo esto; «Restablecer modelo» en la barra vuelve a mostrar todo)" : "") + ".";
+      " · " + objetivo.length + (modoBus === "pza" ? " piezas" : " ensambles") + (solo ? " (se muestra solo esto; «Mostrar todo» vuelve a mostrar el modelo)" : "") + ".";
   }
 
   $("btnBuscarEns").addEventListener("click", buscarEnsamble);
@@ -441,8 +453,17 @@
   $("txtBuscar").addEventListener("keydown", function (e) { if (e.key === "Enter") buscarEnsamble(); });
   $("resBuscar").addEventListener("click", function (ev) {
     var d = ev.target.closest(".res"); if (!d) return;
-    seleccionarRes(d.dataset.i === "*" ? ultimos : [ultimos[+d.dataset.i]]).catch(function (e) { $("estBuscar").textContent = "No se pudo seleccionar: " + (e.message || e); });
+    seleccionarRes([ultimos[+d.dataset.i]]).catch(errSel);
   });
+  function errSel(e) { $("estBuscar").textContent = "No se pudo seleccionar: " + (e.message || e); }
+  $("btnSelTodas").addEventListener("click", function () { if (ultimos.length) seleccionarRes(ultimos).catch(errSel); });
+  $("btnSoloTodas").addEventListener("click", function () { if (ultimos.length) seleccionarRes(ultimos, true).catch(errSel); });
+  $("btnTodoBus").addEventListener("click", async function () {
+    await mostrarTodoBus();
+    $("estBuscar").textContent = "Se muestra todo el modelo" + (ultimaSel ? " (la selección se mantiene)" : "") + ".";
+  });
+  // marcar / desmarcar «Mostrar solo lo encontrado» se aplica de inmediato a la última selección
+  $("chkSolo").addEventListener("change", function () { if (ultimaSel) seleccionarRes(ultimaSel).catch(errSel); });
 
   conectar();
 })();
